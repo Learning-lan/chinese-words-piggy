@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中文单词学习与练习</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f4f7fb;
+    color: #1f2d3d;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app { width: 100%; max-width: 640px; padding: 16px; }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+  }
+  .stat {
+    background: #fff; border-radius: 12px; padding: 10px 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06); font-size: 14px;
+  }
+  .stat strong { font-size: 18px; color: #3b82f6; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tab {
+    flex: 1; padding: 12px; font-size: 16px; border: none; border-radius: 12px;
+    background: #e5e7eb; color: #374151; cursor: pointer; font-family: inherit;
+    font-weight: 600;
+  }
+  .tab.active { background: #3b82f6; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: #fff; border-radius: 20px; padding: 24px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.08); min-height: 300px;
+    display: flex; flex-direction: column;
+  }
+  .mode-label {
+    font-size: 13px; color: #8a94a6; margin-bottom: 12px;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .hanzi {
+    font-size: 56px; font-weight: 700; text-align: center;
+    margin: 16px 0; line-height: 1.2;
+  }
+  .pinyin { font-size: 22px; color: #3b82f6; text-align: center; margin-bottom: 8px; }
+  .english { font-size: 20px; color: #6b7280; text-align: center; margin-bottom: 16px; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .option {
+    padding: 16px 12px; font-size: 22px; border: 2px solid #e5e7eb;
+    border-radius: 14px; background: #fff; cursor: pointer;
+    transition: all 0.15s; font-family: inherit;
+  }
+  .option:hover { border-color: #93c5fd; background: #f0f7ff; }
+  .option.correct { border-color: #22c55e; background: #dcfce7; }
+  .option.wrong { border-color: #ef4444; background: #fee2e2; }
+  .option:disabled { cursor: default; }
+  .btn {
+    margin-top: 16px; padding: 14px 20px; font-size: 18px; border: none;
+    border-radius: 14px; background: #3b82f6; color: #fff; cursor: pointer;
+    font-family: inherit; font-weight: 600;
+  }
+  .btn:hover { background: #2563eb; }
+  .btn.secondary { background: #e5e7eb; color: #374151; }
+  .btn.secondary:hover { background: #d1d5db; }
+  .feedback {
+    margin-top: 16px; font-size: 16px; text-align: center;
+    min-height: 24px; font-weight: 600;
+  }
+  .feedback.ok { color: #16a34a; }
+  .feedback.bad { color: #dc2626; }
+  .progress-bar {
+    height: 10px; background: #e5e7eb; border-radius: 6px;
+    overflow: hidden; margin-top: 8px;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #60a5fa, #3b82f6);
+    transition: width 0.3s;
+  }
+  .medal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .medal-overlay.show { display: flex; }
+  .medal-box {
+    background: #fff; border-radius: 24px; padding: 32px 40px;
+    text-align: center; animation: pop 0.4s ease;
+  }
+  .medal-emoji {
+    font-size: 96px; display: block;
+    animation: bounce 0.8s infinite alternate;
+  }
+  .medal-title { font-size: 24px; font-weight: 700; margin: 12px 0 8px; }
+  .medal-sub { color: #6b7280; margin-bottom: 16px; }
+  @keyframes pop {
+    0% { transform: scale(0.6); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes bounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-12px); }
+  }
+  .speak-btn {
+    display: block; margin: 0 auto 8px; padding: 8px 16px; font-size: 14px;
+    border-radius: 10px; border: 1px solid #d1d5db; background: #fff;
+    cursor: pointer; font-family: inherit;
+  }
+  .speak-btn:hover { background: #f3f4f6; }
+  .learn-nav { display: flex; gap: 12px; margin-top: 16px; }
+  .learn-nav .btn { flex: 1; margin-top: 0; }
+  .learn-count { text-align: center; color: #8a94a6; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="stat">当前连对 <strong id="streak">0</strong> / 10</div>
+    <div class="stat">小猪奖章 🐷 <strong id="medals">0</strong> 枚</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tabLearn">学习</button>
+    <button class="tab" id="tabPractice">练习</button>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+  <!-- 学习部分 -->
+  <div class="panel active" id="panelLearn">
+    <div class="card" style="margin-top:16px;">
+      <div class="mode-label">学习卡</div>
+      <div class="hanzi" id="learnHanzi">—</div>
+      <div class="pinyin" id="learnPinyin"></div>
+      <div class="english" id="learnEnglish"></div>
+      <button class="speak-btn" id="learnSpeak">🔊 朗读</button>
+      <div class="learn-nav">
+        <button class="btn secondary" id="learnPrev">上一个</button>
+        <button class="btn" id="learnNext">下一个</button>
+      </div>
+      <div class="learn-count" id="learnCount"></div>
+    </div>
+  </div>
+
+  <!-- 练习部分 -->
+  <div class="panel" id="panelPractice">
+    <div class="card" style="margin-top:16px;" id="practiceCard">
+      <!-- 由 JS 渲染 -->
+    </div>
+  </div>
+</div>
+
+<div class="medal-overlay" id="medalOverlay">
+  <div class="medal-box">
+    <span class="medal-emoji">🐷</span>
+    <div class="medal-title">连续答对 10 题！</div>
+    <div class="medal-sub">获得一枚小猪奖章</div>
+    <button class="btn" id="medalClose">继续挑战</button>
+  </div>
+</div>
+
+<script>
+const words = [
+  { hanzi: "搬", english: "move", pinyin: "bān" },
+  { hanzi: "搬家", english: "move (house)", pinyin: "bān jiā" },
+  { hanzi: "幢", english: "a measure word (used for buildings)", pinyin: "zhuàng" },
+  { hanzi: "楼", english: "floor; building", pinyin: "lóu" },
+  { hanzi: "房", english: "room; house", pinyin: "fáng" },
+  { hanzi: "书房", english: "study room", pinyin: "shū fáng" },
+  { hanzi: "楼房", english: "building", pinyin: "lóu fáng" },
+  { hanzi: "共", english: "altogether", pinyin: "gòng" },
+  { hanzi: "一共", english: "altogether", pinyin: "yí gòng" },
+  { hanzi: "层", english: "floor", pinyin: "céng" },
+  { hanzi: "新", english: "new", pinyin: "xīn" },
+  { hanzi: "间", english: "room; a measure word (used of rooms)", pinyin: "jiān" },
+  { hanzi: "房间", english: "room", pinyin: "fáng jiān" },
+  { hanzi: "卧", english: "lie", pinyin: "wò" },
+  { hanzi: "卧室", english: "bedroom", pinyin: "wò shì" },
+  { hanzi: "客", english: "guest", pinyin: "kè" },
+  { hanzi: "厅", english: "hall", pinyin: "tīng" },
+  { hanzi: "客厅", english: "living room", pinyin: "kè tīng" },
+  { hanzi: "餐", english: "eat", pinyin: "cān" },
+  { hanzi: "餐厅", english: "dining room", pinyin: "cān tīng" },
+  { hanzi: "厨", english: "kitchen", pinyin: "chú" },
+  { hanzi: "厨房", english: "kitchen", pinyin: "chú fáng" },
+  { hanzi: "浴", english: "bath", pinyin: "yù" },
+  { hanzi: "浴室", english: "bathroom", pinyin: "yù shì" },
+  { hanzi: "洋", english: "(Western)", pinyin: "yáng" },
+  { hanzi: "洋房", english: "Western-style house", pinyin: "yáng fáng" },
+  { hanzi: "花", english: "flower", pinyin: "huā" },
+  { hanzi: "园", english: "garden", pinyin: "yuán" },
+  { hanzi: "花园", english: "garden", pinyin: "huā yuán" },
+  { hanzi: "库", english: "(storehouse)", pinyin: "kù" },
+  { hanzi: "车库", english: "garage", pinyin: "chē kù" },
+  { hanzi: "池", english: "pool", pinyin: "chí" },
+  { hanzi: "游泳池", english: "swimming pool", pinyin: "yóu yǒng chí" },
+  { hanzi: "房子", english: "house", pinyin: "fáng zi" },
+  { hanzi: "面", english: "side; surface", pinyin: "miàn" },
+  { hanzi: "外面", english: "outside", pinyin: "wài miàn" },
+  { hanzi: "前面", english: "in front", pinyin: "qián miàn" },
+  { hanzi: "后面", english: "behind", pinyin: "hòu miàn" },
+  { hanzi: "有", english: "have; there is/are", pinyin: "yǒu" },
+  { hanzi: "左", english: "left", pinyin: "zuǒ" },
+  { hanzi: "右", english: "right", pinyin: "yòu" },
+  { hanzi: "边", english: "side", pinyin: "biān" },
+  { hanzi: "左边", english: "left side", pinyin: "zuǒ bian" },
+  { hanzi: "右边", english: "right side", pinyin: "yòu bian" },
+  { hanzi: "洗", english: "wash", pinyin: "xǐ" },
+  { hanzi: "洗手间", english: "toilet", pinyin: "xǐ shǒu jiān" },
+  { hanzi: "沙发", english: "sofa", pinyin: "shā fā" },
+  { hanzi: "里", english: "inside", pinyin: "lǐ" },
+  { hanzi: "里面", english: "inside", pinyin: "lǐ miàn" },
+  { hanzi: "桌", english: "table", pinyin: "zhuō" },
+  { hanzi: "餐桌", english: "dining table", pinyin: "cān zhuō" },
+  { hanzi: "椅", english: "chair", pinyin: "yǐ" },
+  { hanzi: "椅子", english: "chair", pinyin: "yǐ zi" },
+  { hanzi: "客房", english: "guest room", pinyin: "kè fáng" },
+  { hanzi: "上个周末", english: "last weekend", pinyin: "shàng ge zhōu mò" },
+  { hanzi: "这个周末", english: "this weekend", pinyin: "zhè ge zhōu mò" },
+  { hanzi: "下个周末", english: "next weekend", pinyin: "xià ge zhōu mò" },
+  { hanzi: "上个星期", english: "last week", pinyin: "shàng ge xīng qī" },
+  { hanzi: "这个星期", english: "this week", pinyin: "zhè ge xīng qī" },
+  { hanzi: "下个星期", english: "next week", pinyin: "xià ge xīng qī" },
+  { hanzi: "上个月", english: "last month", pinyin: "shàng ge yuè" },
+  { hanzi: "这个月", english: "this month", pinyin: "zhè ge yuè" },
+  { hanzi: "下个月", english: "next month", pinyin: "xià ge yuè" },
+  { hanzi: "搬到哪儿了", english: "Where did you move to?", pinyin: "bān dào nǎr le" },
+  { hanzi: "一共有多少层", english: "How many floors in total?", pinyin: "yí gòng yǒu duō shao céng" },
+  { hanzi: "在几楼", english: "on which floor", pinyin: "zài jǐ lóu" },
+  { hanzi: "几间卧室", english: "how many bedrooms", pinyin: "jǐ jiān wò shì" },
+  { hanzi: "喜欢", english: "like", pinyin: "xǐ huān" }
+];
+
+const STREAK_KEY = "cn_game_streak";
+const MEDAL_KEY = "cn_game_medals";
+const LEARN_INDEX_KEY = "cn_game_learn_index";
+
+let streak = parseInt(localStorage.getItem(STREAK_KEY) || "0", 10);
+let medals = parseInt(localStorage.getItem(MEDAL_KEY) || "0", 10);
+let learnIndex = parseInt(localStorage.getItem(LEARN_INDEX_KEY) || "0", 10);
+if (learnIndex >= words.length) learnIndex = 0;
+
+let answered = false;
+let practiceStarted = false;
+
+const streakEl = document.getElementById("streak");
+const medalsEl = document.getElementById("medals");
+const progressFill = document.getElementById("progressFill");
+const medalOverlay = document.getElementById("medalOverlay");
+const medalClose = document.getElementById("medalClose");
+const panelLearn = document.getElementById("panelLearn");
+const panelPractice = document.getElementById("panelPractice");
+const tabLearn = document.getElementById("tabLearn");
+const tabPractice = document.getElementById("tabPractice");
+const practiceCard = document.getElementById("practiceCard");
+
+function updateStats() {
+  streakEl.textContent = streak;
+  medalsEl.textContent = medals;
+  progressFill.style.width = Math.min(streak / 10 * 100, 100) + "%";
+}
+
+function saveStats() {
+  localStorage.setItem(STREAK_KEY, String(streak));
+  localStorage.setItem(MEDAL_KEY, String(medals));
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-CN";
+  u.rate = 0.85;
+  window.speechSynthesis.speak(u);
+}
+
+// ---------- 学习部分 ----------
+function renderLearn() {
+  const w = words[learnIndex];
+  document.getElementById("learnHanzi").textContent = w.hanzi;
+  document.getElementById("learnPinyin").textContent = w.pinyin;
+  document.getElementById("learnEnglish").textContent = w.english;
+  document.getElementById("learnCount").textContent = (learnIndex + 1) + " / " + words.length;
+  localStorage.setItem(LEARN_INDEX_KEY, String(learnIndex));
+}
+
+document.getElementById("learnSpeak").addEventListener("click", () => {
+  speak(words[learnIndex].hanzi);
+});
+
+document.getElementById("learnPrev").addEventListener("click", () => {
+  learnIndex = (learnIndex - 1 + words.length) % words.length;
+  renderLearn();
+});
+
+document.getElementById("learnNext").addEventListener("click", () => {
+  learnIndex = (learnIndex + 1) % words.length;
+  renderLearn();
+});
+
+// ---------- 切换标签 ----------
+tabLearn.addEventListener("click", () => {
+  tabLearn.classList.add("active");
+  tabPractice.classList.remove("active");
+  panelLearn.classList.add("active");
+  panelPractice.classList.remove("active");
+});
+
+tabPractice.addEventListener("click", () => {
+  tabPractice.classList.add("active");
+  tabLearn.classList.remove("active");
+  panelPractice.classList.add("active");
+  panelLearn.classList.remove("active");
+  if (!practiceStarted) {
+    practiceStarted = true;
+    nextQuestion();
+  }
+});
+
+// ---------- 练习部分：只有认字选择题 ----------
+function showMedal() {
+  medalOverlay.classList.add("show");
+}
+
+medalClose.addEventListener("click", () => {
+  medalOverlay.classList.remove("show");
+  nextQuestion();
+});
+
+function onCorrect() {
+  streak += 1;
+  if (streak >= 10) {
+    medals += 1;
+    streak = 0;
+    saveStats();
+    updateStats();
+    showMedal();
+  } else {
+    saveStats();
+    updateStats();
+    setTimeout(nextQuestion, 600);
+  }
+}
+
+function onWrong() {
+  streak = 0;
+  saveStats();
+  updateStats();
+  setTimeout(nextQuestion, 1200);
+}
+
+function nextQuestion() {
+  answered = false;
+  const target = pickRandom(words);
+  renderChoice(target);
+}
+
+function renderChoice(w) {
+  const others = shuffle(words.filter(x => x.hanzi !== w.hanzi)).slice(0, 3);
+  const options = shuffle([w, ...others]);
+  practiceCard.innerHTML = `
+    <div class="mode-label">认字练习：选出对应的汉字</div>
+    <div class="english">${w.english}</div>
+    <div class="pinyin">${w.pinyin}</div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+  `;
+  const optionsEl = document.getElementById("options");
+  options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.className = "option";
+    btn.textContent = opt.hanzi;
+    btn.addEventListener("click", () => handleChoice(btn, opt.hanzi, w.hanzi));
+    optionsEl.appendChild(btn);
+  });
+}
+
+function handleChoice(btn, chosen, correct) {
+  if (answered) return;
+  answered = true;
+  const feedback = document.getElementById("feedback");
+  const allBtns = document.querySelectorAll(".option");
+  allBtns.forEach(b => {
+    b.disabled = true;
+    if (b.textContent === correct) b.classList.add("correct");
+  });
+  if (chosen === correct) {
+    feedback.textContent = "答对了！";
+    feedback.className = "feedback ok";
+    onCorrect();
+  } else {
+    btn.classList.add("wrong");
+    feedback.textContent = "答错了，正确答案是：" + correct;
+    feedback.className = "feedback bad";
+    onWrong();
+  }
+}
+
+updateStats();
+renderLearn();
+</script>
+</body>
+</html>
